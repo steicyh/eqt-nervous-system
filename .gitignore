@@ -1,0 +1,12 @@
+# Confidential case data — never commit
+data/
+*.csv
+output/
+sample_data/
+sample_output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env

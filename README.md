@@ -45,6 +45,47 @@ flowchart LR
     R --> H
 ```
 
+## The final prototype experience
+
+The visual prototype is organised in minimalist chapters — **Home, Today vs
+tomorrow, Agents, Orchestrator, Every morning, Proof & numbers, Close** — so
+the story is read one idea at a time rather than as an endless scroll. Home
+opens with **María, an illustrative customer** (not a real person): today she
+discovers a limitation, contacts support, waits and escalates; with EQT the
+system acts earlier so she never has to chase us. A **30-second story** then
+shows one signal travelling: critical merchant → deal audit → 111
+highest-combined-risk deals → Order Impact → human approval → sanity check.
+
+A decision-speed clock frames the value as time, not features: today the
+problem may wait **14 days** before someone looks at it; the production
+target is the next morning at **07:10**, in the approver's email, with the
+proposed action ready. That clock is an illustrative operating target, not a
+measured result from the sample.
+
+### Prevention at origin
+
+The cheapest defect is the one that never gets published. The proposal moves
+the first gate to deal creation:
+
+1. **Mandatory merchant checklist** — Is this Final Sale? Why? Can the date
+   change? What happens if the merchant cancels?
+2. **Automatic validation** — category, deal copy, sale policy, similar deals
+   and defect risk are cross-checked before publication.
+3. **Risk-based friction** — normal deals publish fast, contradictions block
+   publication, and high-risk Final Sale deals need human review first.
+
+In the supplied sample, `is_final_sale_misconfigured` is provided as a signal
+and the prototype turns it into prioritised action. In production, the
+publication gate would infer that risk before the first sale.
+
+### Agents, in human words
+
+- **Deal Quality Gate** — “I stop the error from being published.”
+- **Merchant Enforcement** — “I spot merchants that are falling.”
+- **Order Impact** — “I protect orders already affected.”
+- **Prevention Engine** — “I stop the same error coming back.”
+- **Orchestrator** — “I make the agents call each other and keep the trace.”
+
 ## Why L9 — and why not L10
 
 The **prototype reaches L9 in miniature** under the brief's definition:
@@ -148,11 +189,29 @@ critical action with no decision after 48 hours escalates to the next owner
 in the following digest. The email carries aggregates and queue links only —
 no sensitive customer data.
 
+### Failure and self-healing (production design)
+
+The visual prototype includes a “break the system” simulation: the orders
+source arrives late, the sanity check holds the digest, the run retries over
+the same queue and recovers with the 111 deals intact, 0 lost and 0
+duplicates, and the digest arrives at 07:10 declaring the incident. In this
+codebase, transient failures are retried and a final failure writes a failure
+digest and `error.json` instead of reporting false success. Full idempotent
+recovery across live systems is production design, not claimed as already
+built.
+
 **Prototype vs production:** this prototype already generates `digest.md`,
 traces the causal chain and deduplicates open alerts across runs (542
 suppressed on the second run). Scheduling the morning run, sending the email
 and connecting to live deal, merchant, order and refund systems are the
 production step, not part of this codebase.
+
+## The ask: 30-day audit-only pilot
+
+Day 0: approve the pilot. Day 1 at 07:10: the first digest arrives. Day 30:
+kill gate. For 30 days the system only audits, proposes and records; nothing
+affects a merchant without human approval. In 30 days we will know whether
+the signal is good. If it is not, we switch it off.
 
 ## Guardrail and limitations
 

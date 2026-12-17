@@ -11,6 +11,30 @@ This is a working prototype for the Customer Experience PM – AI Builder case.
 It ingests the six supplied CSVs — deals, merchants, orders, CS contacts,
 escalations and chatbot sessions — with no API keys required.
 
+## Try the demo — 3 steps
+
+**[Open the interactive demo](https://muse.ai/s/eqt-nervous-system-prototype-gxb6xnxkixb3xz3xi/igoJMsGqSrOWuAelC4B7yJy_GuXTSJMMsRAGcJn3s_k)**
+
+1. **Run it** — story → agents run → approve → false-deflection rescue →
+   publish gate, top to bottom.
+2. **Every morning** — the 07:10 email: automatic in production, or forced
+   now with **“Send email now”**. In the demo that send is **simulated** —
+   sanity check first, then a simulated dispatch to Supply and CX approvers;
+   no real email leaves the page.
+3. **Proof & the decision** — the validated numbers and the 30-day pilot
+   being asked for.
+
+> **This page is the demo; the engine lives on GitHub. In production: same
+> decisions, real systems.**
+
+The demo tells the story with validated aggregate figures and synthetic
+rows. This repository is the engine: it runs the agents over the six CSVs
+locally and produces the queues, causal trace and digest. Where the demo
+shows a case list, you can **view the listing and download it as a synthetic
+CSV** — the rows are invented to match the aggregates, so no confidential
+case data and no real entity IDs ever appear in the demo, the download or
+this repository.
+
 ## The 20-second proof
 
 On the supplied sample, the causal chain produces:
@@ -24,6 +48,24 @@ The wider scan also finds **3,045 misconfigured Final Sale deals (79.8%)**
 with **$587,528 of observed refund exposure** — exposure on those deals, not
 proof that every refund was caused by the misconfiguration — and 504 live
 deals belonging to the critical-but-active merchants.
+
+### Validated numbers (supplied sample, unless labelled estimate)
+
+| Figure | Value | What it means |
+| --- | ---: | --- |
+| Critical merchants still active | **63 / 157** | Critical trajectory, still selling; 504 live deals |
+| Misconfigured Final Sale deals | **3,045 (79.8%)** | Share of Final Sale deals misconfigured |
+| Observed refund exposure | **$587,528** | Exposure on those deals — not proof every refund was caused by the misconfiguration, and not “avoidable refunds” |
+| Highest-combined-risk deals | **111** | Critical merchant **and** misconfigured: the first queue |
+| Orders reviewed → queued | **1,092 → 354** | Order Impact reviews, then flags for human resolution/refund review |
+| Duplicate alerts suppressed | **542** | Second run over the same state: 0 new duplicate alerts |
+| Chatbot deflection / false deflection | **68.0% / 24.6%** | 24.6% of deflections are false — see the rescue queue below |
+| Estimated retained benefit | **~$2.2M / year** | Estimate, deliberately conservative: 8% fewer refunds, only 25% of avoided refunds counted as retained value, plus support savings; repurchase uplift excluded |
+| Estimated investment | **~$0.55M / 5 months** | Estimate, mostly core-team opportunity cost; payback ~3 months after launch once benefit reaches run rate |
+
+Sample figures describe the supplied dataset, not company totals. The two
+money estimates are labelled estimates with their assumptions, not sample
+measurements.
 
 ```mermaid
 flowchart LR
@@ -47,14 +89,16 @@ flowchart LR
 
 ## The final prototype experience
 
-The visual prototype is organised in minimalist chapters — **Home, Today vs
-tomorrow, Agents, Orchestrator, Every morning, Proof & numbers, Close** — so
-the story is read one idea at a time rather than as an endless scroll. Home
-opens with **María, an illustrative customer** (not a real person): today she
-discovers a limitation, contacts support, waits and escalates; with EQT the
-system acts earlier so she never has to chase us. A **30-second story** then
-shows one signal travelling: critical merchant → deal audit → 111
-highest-combined-risk deals → Order Impact → human approval → sanity check.
+The visual prototype is organised in **3 steps** — **1) Run it, 2) Every
+morning (the 07:10 email), 3) Proof & the decision** — with optional detail
+behind it, so the story is read one idea at a time rather than as an endless
+scroll. It opens with **María, an illustrative customer** (not a real
+person): today she discovers a limitation, contacts support, waits and
+escalates; with EQT the system acts earlier so she never has to chase us. A
+**30-second story** then shows one signal travelling: critical merchant →
+deal audit → 111 highest-combined-risk deals → Order Impact → human approval
+→ sanity check. Approving a queue in the demo shows the synthetic case
+listing behind it, downloadable as a synthetic CSV.
 
 A decision-speed clock frames the value as time, not features: today the
 problem may wait **14 days** before someone looks at it; the production
@@ -86,6 +130,39 @@ publication gate would infer that risk before the first sale.
 - **Prevention Engine** — “I stop the same error coming back.”
 - **Orchestrator** — “I make the agents call each other and keep the trace.”
 
+### False-deflection rescue (68.0% / 24.6%)
+
+The chatbot deflects **68.0%** of sessions — but **24.6% of those
+deflections are false**: the customer was not actually helped. Counting
+deflection as resolution is how María ends up chasing us a second time.
+
+The proposed rescue layer (Reachability + CS Resolution) watches for
+non-resolution signals — recontact about the same issue, repeating the
+problem or showing frustration, abandoning or closing with no confirmation
+it was resolved — and builds a **human rescue queue**: prioritised, with
+context attached so the person never has to repeat their story, and held
+for human approval before any outreach. In the pilot it runs audit-only
+first, to measure precision; contact happens only with a validated signal
+and approval. The demo rows are synthetic examples. In this codebase the
+Prevention Engine already ranks false-deflection rate by intent
+(`prevention_chatbot_intents.csv`); the rescue queue is the proposed
+operational layer on top of that signal.
+
+### Stream coverage
+
+| Phase | EQT streams | How this proposal covers them |
+| --- | --- | --- |
+| Now | **1 · Deal Quality & Policy Clarity** | Deal Quality Gate + publish gate at origin |
+| Now | **2 · Merchant Quality Enforcement** | Merchant Enforcement: signals become graduated, human-approved consequences |
+| Now | **4 · Reachability** | False-deflection rescue: a human when automation fails |
+| Now | **5 · CS Resolution Engine** | Order Impact queue: 1,092 reviewed → 354 flagged for human resolution |
+| Now | **6 · Escalation Team as Prevention Engine** | Repeat root causes trigger re-audits and prevention briefs with owner and due date |
+| Phase 2 | **3 · Voucher Redemption Experience** | Platform as source of truth on redemption status — sequenced after the pilot proves signal quality |
+| Phase 2 | **7 · Customer-First Mindset** | Cross-functional accountability metrics on top of the trace and digest — “not my team” becomes a failure signal |
+
+Five streams now, two in phase 2 — deliberately sequenced, not promised all
+at once.
+
 ## Why L9 — and why not L10
 
 The **prototype reaches L9 in miniature** under the brief's definition:
@@ -98,6 +175,26 @@ consequences. A human approves anything that pauses a merchant, changes a
 deal policy, reviews a refund, contacts a customer, implements an upstream
 fix or changes a chatbot guardrail. Informational prevention briefs are the
 only exception; the fixes they propose still require approval.
+
+## Honest AI: what is — and is not — doing the work
+
+No LLM decides in the loop. Detection in this prototype is
+**deterministic and rules-based** over the six CSVs, which is exactly why
+every figure above can be reconciled and every dispatch traced: same input,
+same queues, no API keys, no model variance in a decision that pauses a
+merchant or queues a refund. Calling that “AI” would be decoration, so this
+README does not.
+
+Where AI earns its place in production, it is proposed explicitly and
+bounded: semantic policy-versus-copy validation at the publish gate,
+clustering and labelling repeat root causes, and drafting the prevention
+brief and daily digest from the traced evidence. Each of those outputs is a
+proposal a person approves, measured for precision in the audit-only pilot
+before it can affect a merchant or a customer. The agentic part that exists
+today is the orchestration itself — agents invoking each other on findings,
+proposing unprompted, checking their own chain and remembering what they
+already alerted (542 duplicates suppressed) — which is what makes this L9
+in miniature rather than a dashboard.
 
 ## Run it
 
@@ -206,12 +303,20 @@ suppressed on the second run). Scheduling the morning run, sending the email
 and connecting to live deal, merchant, order and refund systems are the
 production step, not part of this codebase.
 
-## The ask: 30-day audit-only pilot
+## The ask: 30-day audit-only pilot, in numbers
 
-Day 0: approve the pilot. Day 1 at 07:10: the first digest arrives. Day 30:
-kill gate. For 30 days the system only audits, proposes and records; nothing
-affects a merchant without human approval. In 30 days we will know whether
-the signal is good. If it is not, we switch it off.
+| When | What happens | Number that proves it |
+| --- | --- | --- |
+| **Day 0** | Approve the pilot; agree the precision/value bar and queue owners upfront | 1 decision, owners named for every queue |
+| **Day 1 · 07:10** | First digest in the approvers' inbox, with the proposed queue | On sample-scale data: 111 deals and 354 orders awaiting a decision |
+| **Days 1–30** | Audit only: daily run and digest, prioritised queues, publish gate in shadow mode, false-deflection rescue in audit-only mode to measure precision | **0** automatic actions — nothing paused, refunded or sent to a customer without human approval |
+| **Every day** | Approvals, rejections and silence recorded with date and owner; critical items with no decision escalate | Escalation at **48 hours**; duplicate alerts suppressed, as the 542 already are on a rerun |
+| **Day 30** | **Kill gate:** continue with evidence, or switch it off | Precision and value measured against the Day 0 bar — e.g. whether the 111 and the 354 become avoided refunds and contacts that never happen |
+
+In 30 days we will know whether the signal is good. If it is not, we switch
+it off. First we prove the quality of the signal; then we earn the right to
+act. The risk of trying is one month of auditing; the risk of not trying is
+to keep selling the deals we already know cause harm.
 
 ## Guardrail and limitations
 

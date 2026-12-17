@@ -1,12 +1,6 @@
-# Confidential case data — never commit
+# Case data and generated local outputs must never be packaged or published.
 data/
-*.csv
+dataset/
 output/
-sample_data/
-sample_output/
-
-# Python
+*.csv
 __pycache__/
-*.pyc
-.venv/
-.env

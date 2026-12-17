@@ -1,99 +1,138 @@
-# EQT Nervous System — prototype
+# EQT Nervous System — L9 in miniature
 
-Working prototype for the Customer Experience Project Manager – AI Builder
-case study (fictional marketplace "MegaDeals", Elevate Quality & Trust
-initiative). Three detector agents feed one orchestrator; every action that
-costs money or changes a merchant's status requires human approval.
+**One signal travels through the operation before the customer has to chase
+us.** A critical merchant triggers a deal audit; the affected deals trigger
+Order Impact; repeat root causes trigger re-audits. The system proposes
+prioritised action queues, checks its own chain, suppresses duplicate alerts
+and stops for human approval before anything costly or customer-facing
+happens.
 
-## What it does
+This is a working prototype for the Customer Experience PM – AI Builder case.
+It ingests the six supplied CSVs — deals, merchants, orders, CS contacts,
+escalations and chatbot sessions — with no API keys required.
 
-1. **Deal Quality Gate** — finds misconfigured Final Sale deals (and other
-   high defect-probability deals), ranks them by refund exposure in the
-   sample plus defect risk, and proposes correcting the sale policy or
-   pausing the deal.
-2. **Merchant Enforcement** — finds critical-trajectory merchants that are
-   still active and proposes graduated consequences: warning with a quality
-   plan → probation with a 14-day improvement plan → pause deals and run a
-   proactive refund review.
-3. **Prevention Engine** — ranks repeat, preventable escalation root causes
-   and measures false chatbot deflections by intent, so upstream fixes get
-   an owner instead of another case queue.
+## The 20-second proof
 
-The **orchestrator chains** the agents: a critical-but-active merchant
-automatically triggers an audit of its deals. Deals at the intersection
-(critical merchant **and** misconfigured deal) are escalated first — they are
-the first action queue. Every step is written to an auditable trace.
+On the supplied sample, the causal chain produces:
 
-## Results on the provided sample (110,000 rows, 6 CSVs)
+> **63 of 157 critical merchants still active** → scoped deal audits →
+> **111 highest-combined-risk deals** → **1,092 orders reviewed** →
+> **354 orders queued for human resolution/refund review** → causal trace,
+> stakeholder digest and duplicate-alert suppression.
 
-Figures describe the sample, not the company.
+The wider scan also finds **3,045 misconfigured Final Sale deals (79.8%)**
+with **$587,528 of observed refund exposure** — exposure on those deals, not
+proof that every refund was caused by the misconfiguration — and 504 live
+deals belonging to the critical-but-active merchants.
 
-- **3,045 misconfigured deals** — 79.8% of Final Sale deals — carrying
-  **$587,528** of sample refunds.
-- **63 of 157 critical-trajectory merchants are still active**, with
-  **504 active deals**.
-- Top 5 root causes = **76.6%** of escalations; **83.3%** were preventable.
-- Chatbot deflects **68.0%** of sessions, but **24.6%** of those deflections
-  are false.
-- **111 deals** sit at the intersection (critical merchant + misconfigured
-  deal) and form the first action queue.
+```mermaid
+flowchart LR
+    M["Merchant Enforcement<br/>63/157 critical merchants still active"]
+    D["Deal Quality Gate<br/>scoped audit per merchant event"]
+    C["111 chained deals<br/>highest combined risk"]
+    O["Order Impact<br/>1,092 orders · 354 to review"]
+    H["Human approval<br/>system proposes, person decides"]
+    S["Self-checks<br/>schema validation · causal trace<br/>digest · alert deduplication"]
+    P["Prevention Engine<br/>repeat root cause crosses threshold"]
+    R["Linked re-audit<br/>prevention brief + upstream fix"]
+
+    M -->|"critical_merchant_detected"| D
+    D --> C
+    C -->|"affected_deals_detected"| O
+    O --> H
+    H --> S
+    P -->|"repeat_root_cause_threshold"| R
+    R --> H
+```
+
+## Why L9 — and why not L10
+
+The **prototype reaches L9 in miniature** under the brief's definition:
+agents trigger other agents based on findings, detect risk proactively and
+make unprompted proposals. Those invocations are observable in
+`audit_trace.json`, not just described in this README.
+
+It is **not L10**. It does not run operational cycles autonomously or execute
+consequences. A human approves anything that pauses a merchant, changes a
+deal policy, reviews a refund, contacts a customer, implements an upstream
+fix or changes a chatbot guardrail. Informational prevention briefs are the
+only exception; the fixes they propose still require approval.
 
 ## Run it
-
-Requirements: Python 3.10+ and pandas. No API keys needed.
 
 ```bash
 pip install -r requirements.txt
 python3 orchestrator.py --data /path/to/dataset --out output
 ```
 
-The dataset folder must contain the 6 CSVs: `deals.csv`, `merchants.csv`,
-`orders.csv`, `cs_contacts.csv`, `escalations.csv`, `chatbot_sessions.csv`.
+The dataset folder must contain the 6 CSVs (`deals`, `merchants`, `orders`,
+`cs_contacts`, `escalations`, `chatbot_sessions`). No API keys are needed.
+Run it twice against the same `--out` folder to see alert deduplication: the
+second run suppresses alerts that are already open in `output/state.json`.
 
-> **Confidentiality:** the case dataset is confidential and is **not**
-> included in this repository. `data/` and `output/` are git-ignored so the
-> CSVs and any ID-level outputs can never be committed by accident. Place
-> the dataset in a local `data/` folder (or any path outside the repo) and
-> point `--data` at it.
-
-### Try it without the confidential dataset
-
-A tiny synthetic dataset generator is included so anyone can smoke-test the
-pipeline end to end:
+Run the lightweight automated tests with:
 
 ```bash
-python3 make_sample_data.py --out sample_data
-python3 orchestrator.py --data sample_data --out sample_output
+python3 -m unittest discover -s tests -v
 ```
 
-The synthetic data is illustrative only; its figures will not match the
-case results above.
+## How the agents call each other
+
+1. **Merchant Enforcement** detects critical-trajectory merchants that are
+   still active and publishes one `critical_merchant_detected` event per
+   merchant.
+2. The orchestrator dispatches each event to **Deal Quality Gate**, which runs
+   a scoped audit of that merchant's deals. Deals that are both
+   merchant-critical and misconfigured become the first escalation queue.
+3. That affected-deal finding publishes `affected_deals_detected`, invoking
+   **Order Impact**. Order Impact joins `orders` with `cs_contacts` and queues
+   denied refunds, unresolved/escalated/reopened contacts and stranded
+   unredeemed orders for human resolution or proactive-refund review.
+4. **Prevention Engine** publishes `repeat_root_cause_threshold` when a root
+   cause is at least 5% of escalations and at least 50% repeat and 50%
+   preventable. Each event invokes a linked deal/merchant re-audit and creates
+   a prevention brief with owner and due date.
+5. **Sanity checks before action.** Required source columns are validated,
+   every dispatch is causally traced, queues carry explicit
+   `human_approval_required` flags, and the digest separates evidence,
+   decisions waiting and known limits.
+6. **Alert memory** stores hashed alert keys, first/last seen timestamps and
+   open status in `state.json`; repeat runs do not duplicate open alerts. On
+   the supplied sample, a second run suppressed all 542 already-open alerts.
+7. Transient source/agent failures are retried. A final failure writes a
+   failure `digest.md` and `error.json` and exits non-zero; it never reports
+   a false success.
+
+`audit_trace.json` records the causal chain for every dispatch:
+`triggered_by`, source agent, destination agent, summarized evidence and
+result. Raw entity IDs stay in the local action queues, not in the aggregate
+report, digest, trace evidence or alert state.
 
 ## Outputs (`output/`)
 
-- `report.md` — headline findings from the run
-- `action_queue_deals.csv` — misconfigured deals ranked by refund exposure + defect risk
-- `action_queue_merchants.csv` — critical-but-active merchants with graduated consequences
-- `action_queue_chained_escalations.csv` — the intersection queue, escalated first
+- `digest.md` — stakeholder digest: decisions waiting, evidence, alert memory
+- `report.md` — fuller run report and orchestration explanation
+- `action_queue_deals.csv` — misconfigured deals ranked by observed refund
+  exposure + defect risk
+- `action_queue_merchants.csv` — critical-but-active merchants with graduated
+  proposed consequences
+- `action_queue_chained_escalations.csv` — deals escalated by merchant events
+- `action_queue_order_impact.csv` — orders/customers queued by Order Impact
 - `prevention_root_causes.csv` — repeat preventable root causes, ranked
+- `prevention_reaudit_queue.csv` — re-audits and briefs triggered by Prevention
 - `prevention_chatbot_intents.csv` — false-deflection rate by intent
-- `summary.json` / `audit_trace.json` — machine-readable summary and full agent chain
+- `summary.json` — machine-readable aggregate summary
+- `audit_trace.json` — causal event/agent trace
+- `state.json` — persistent hashed alert memory for deduplication
+- `error.json` — written only when a run fails, alongside a failure digest
 
-## AI maturity level, honestly
+## Guardrail and limitations
 
-Agents detect, rank and chain findings (a critical merchant triggers an
-audit of its deals), and propose actions with an auditable trace. A human
-approves anything that pauses a merchant, changes a policy or refunds a
-customer (`human_approval_required = true` on every such row). That is
-deliberate: autonomy where it is safe, approval where it costs. The
-prototype is deterministic by design — no LLM calls — so every number is
-reproducible from the data; an LLM layer for drafting explanations or
-merchant communications would sit on top of, not instead of, these
-detectors.
+**The system proposes; a person decides.** No costly, merchant-facing,
+customer-facing or guardrail-changing action is executed automatically.
 
-## Repository contents
-
-- `orchestrator.py` — the three agents + orchestrator (single file, pandas only)
-- `make_sample_data.py` — synthetic smoke-test data generator
-- `requirements.txt`
-- `.gitignore` — excludes `data/`, `output/`, sample folders and CSVs
+Limitations are explicit: detection is deterministic/rules-based rather than
+LLM-driven, event transport is an in-process queue rather than production
+infrastructure, thresholds need calibration on the full company universe, and
+observed refund exposure is not proof of incremental refunds caused by a
+defect. Sample figures describe the supplied dataset, not company totals.

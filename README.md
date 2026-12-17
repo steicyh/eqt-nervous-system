@@ -126,6 +126,34 @@ report, digest, trace evidence or alert state.
 - `state.json` — persistent hashed alert memory for deduplication
 - `error.json` — written only when a run fails, alongside a failure digest
 
+## Daily operating routine (production proposal)
+
+In production, nobody should have to remember to run this. The system runs
+automatically every morning over new deals, merchants, orders and contacts,
+and emails one daily digest to the approvers and reviewers who own the
+queues. The digest is a decision inbox, not a long report:
+
+- **What changed since yesterday** — new high-risk deals, merchants that
+  deteriorated, newly affected orders.
+- **What the system proposes** and the expected impact of approving it.
+- **What is still pending**, how long it has been waiting and who owns it,
+  so nothing is silently forgotten.
+- **Direct links to each queue**, with the causal trace showing which agent
+  called which.
+- **Sanity-check traffic light** — figures reconciled, guardrails active,
+  known limits stated.
+
+Every approval, rejection and silence is recorded with date and owner. A
+critical action with no decision after 48 hours escalates to the next owner
+in the following digest. The email carries aggregates and queue links only —
+no sensitive customer data.
+
+**Prototype vs production:** this prototype already generates `digest.md`,
+traces the causal chain and deduplicates open alerts across runs (542
+suppressed on the second run). Scheduling the morning run, sending the email
+and connecting to live deal, merchant, order and refund systems are the
+production step, not part of this codebase.
+
 ## Guardrail and limitations
 
 **The system proposes; a person decides.** No costly, merchant-facing,
